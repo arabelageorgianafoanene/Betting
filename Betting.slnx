@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../Betting.Application/Betting.Application.csproj" />
+  <Project Path="../Betting.Infrastructure/Betting.Infrastructure.csproj" />
+  <Project Path="../Betting.Model/Betting.Model.csproj" />
+  <Project Path="Betting.Api.csproj" />
+</Solution>
