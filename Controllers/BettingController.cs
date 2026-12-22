@@ -1,4 +1,5 @@
 using Betting.Api.DTOs;
+using Betting.Api.Mappers;
 using Betting.Application;
 using Betting.Application.BetResult;
 using Betting.Application.Commands;
@@ -23,34 +24,25 @@ namespace Betting.Controllers
             _userService = userService;
         }
 
-        //keep the UserId for the moment
-        //later i will take it from the jwt token
-
         [HttpPost]
         public async Task<IActionResult> PlaceBet([FromBody] PlacedBetRequest request, [FromHeader] Guid IdempotencyKey, [FromHeader] Guid UserId, CancellationToken cancellationToken)
         {
-            var user = await _userService.GetUserByIdAsync(UserId);
+            var user = await _userService.GetUserByIdAsync(UserId, cancellationToken);
 
             if(user == null)
             {
-                return NotFound("User not found");
+                return Problem(statusCode: 404, title: "User not found");
             }
 
             var command = new PlacedBetCommand(request.SelectionId, request.Stake, request.Odds, UserId, IdempotencyKey, user.WalletId, Model.BetStatus.Open, RequestParser.ParseRequestHash(JsonConvert.SerializeObject(request)));
-            var result = await _bettingService.PlaceBetAsync(command, cancellationToken);
-            
-            // just temporary, i will move the logic in global exception handler
-            switch (result)
+            var betPlacedResult = await _bettingService.PlaceBetAsync(command, cancellationToken);
+
+            if (betPlacedResult is PlaceBetPlaced placed)
             {
-                case PlaceBetFailed failed:
-                    return BadRequest(failed.ErrorMessage);
-                case PlaceBetAlreadyPlaced alreadyPlaced:
-                    return Ok(alreadyPlaced.PlacedBetResponse());
-                case PlaceBetPlaced placed:
-                    return CreatedAtAction(nameof(GetPlacedBetById), new { id = placed.PlacedBet.PlacedBetId }, placed.PlacedBetResponse());
-                default:
-                    return StatusCode(500, "An unexpected error occurred.");
-            }           
+                return CreatedAtAction(nameof(GetPlacedBetById), new { id = placed.PlacedBet.PlacedBetId }, placed.PlacedBetResponse());
+            }
+
+            return this.MapToHttpResult(betPlacedResult);               
         }
 
         [HttpGet("{id}")]
